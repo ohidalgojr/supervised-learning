@@ -219,6 +219,16 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 0.76rem;
     }
+    .warn-inline {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      margin-top: 10px;
+      display: none;
+    }
     footer {
       margin-top: 8px;
       font-size: 0.77rem;
@@ -257,17 +267,17 @@
             <div class="field">
               <label for="hospital">Hospital</label>
               <select id="hospital">
-                <option value="1">Hospital 1</option>
-                <option value="2" selected>Hospital 2</option>
+                <option value="1" selected>Hospital 1</option>
+                <option value="2">Hospital 2</option>
                 <option value="3">Hospital 3</option>
                 <option value="4">Hospital 4</option>
                 <option value="5">Hospital 5</option>
                 <option value="6">Hospital 6</option>
               </select>
-              <small>Identificador nominal (one-hot no modelo)</small>
+              <small>Artefato do ensaio clínico (moda: Hospital 1, 49% do treino)</small>
             </div>
             <label class="toggle"><input id="femalesex" type="checkbox"> Sexo feminino</label>
-            <label class="toggle"><input id="randomization" type="checkbox"> Braço de intervenção (randomization)</label>
+            <label class="toggle"><input id="randomization" type="checkbox"> Braço de intervenção (artefato do ensaio)</label>
           </div>
         </div>
 
@@ -339,11 +349,12 @@
             <span>100%</span>
           </div>
           <p class="meta" id="logitMeta"></p>
+          <div class="warn-inline" id="rangeWarn"></div>
         </div>
 
         <div class="card">
           <h2>Principais fatores nesta predição (coef &times; z)</h2>
-          <p class="meta" style="margin:0 0 10px;">Valores positivos aumentam o score de risco; negativos reduzem.</p>
+          <p class="meta" style="margin:0 0 10px;">Valores relativos ao paciente médio do treino: positivos aumentam o score e negativos reduzem.</p>
           <div id="contribList"></div>
         </div>
       </div>
@@ -355,13 +366,13 @@
   </div>
 
   <script>
-    const MODEL = {"threshold": 0.45545827943734135, "intercept": -0.0705066022001971, "feature_names": ["age_int", "baseline_creat", "general_diag_rec_count", "volume_rec_count", "potas_rec_count", "acidosis_rec_count", "meds_rec_count", "hospital_1", "hospital_2", "hospital_3", "hospital_4", "hospital_5", "hospital_6", "femalesex", "ckd_pmhx", "chf_pmhx", "dm_pmhx", "htn_pmhx", "cirrhosis_pmhx", "randomization", "meds", "renal_consult_rec"], "coefs": [0.1675069003881436, -0.08739930912959328, 0.08772840409274371, -0.08362712555530742, 0.07123566472769376, 0.25464067241359994, 0.06978489718962966, -0.11329509151108526, 0.029365022363000415, -0.06293480182187323, -0.020634519693049483, 0.07264842667374981, 0.11539047215648901, -0.040950141270642615, -0.1963487295695597, 0.06598741902377213, -0.007991931000193542, -0.08082082419340209, 0.12163801207249463, 0.02065609257988785, -0.03159112669931201, 0.02602312960320605], "num_cols": ["age_int", "baseline_creat", "general_diag_rec_count", "volume_rec_count", "potas_rec_count", "acidosis_rec_count", "meds_rec_count"], "num_params": {"age_int": {"impute": 71.0, "mean": 68.95377888819488, "scale": 15.272940060357548}, "baseline_creat": {"impute": 1.18, "mean": 1.3047197064334792, "scale": 0.6097323522978255}, "general_diag_rec_count": {"impute": 1.0, "mean": 1.500312304809494, "scale": 1.1274912990845216}, "volume_rec_count": {"impute": 1.0, "mean": 1.0493441599000624, "scale": 0.9169450035404173}, "potas_rec_count": {"impute": 0.0, "mean": 0.1486570893191755, "scale": 0.46327973773051295}, "acidosis_rec_count": {"impute": 0.0, "mean": 0.0924422236102436, "scale": 0.35811163322684}, "meds_rec_count": {"impute": 1.0, "mean": 0.8229231730168645, "scale": 0.9677171084401144}}, "nom_params": {"impute": 1, "categories": [1, 2, 3, 4, 5, 6], "mean": [0.49312929419113055, 0.13897564022485948, 0.05808869456589631, 0.03685196752029981, 0.07432854465958776, 0.19862585883822612], "scale": [0.4999527911730132, 0.3459211061050736, 0.23391109022345707, 0.18839824842651728, 0.2623048076348842, 0.3989656965692597]}, "bin_cols": ["femalesex", "ckd_pmhx", "chf_pmhx", "dm_pmhx", "htn_pmhx", "cirrhosis_pmhx", "randomization", "meds", "renal_consult_rec"], "bin_params": {"femalesex": {"impute": 0.0, "mean": 0.47095565271705186, "scale": 0.49915571307048817}, "ckd_pmhx": {"impute": 0.0, "mean": 0.41380387257963774, "scale": 0.4925141902704253}, "chf_pmhx": {"impute": 0.0, "mean": 0.4444097439100562, "scale": 0.49690011413548146}, "dm_pmhx": {"impute": 0.0, "mean": 0.4768894440974391, "scale": 0.4994656166402994}, "htn_pmhx": {"impute": 1.0, "mean": 0.8138663335415366, "scale": 0.38921449699258753}, "cirrhosis_pmhx": {"impute": 0.0, "mean": 0.0683947532792005, "scale": 0.2524220889761389}, "randomization": {"impute": 0.0, "mean": 0.49312929419113055, "scale": 0.4999527911730146}, "meds": {"impute": 1.0, "mean": 0.5477826358525921, "scale": 0.4977115828579625}, "renal_consult_rec": {"impute": 0.0, "mean": 0.017801374141161775, "scale": 0.13222891219339344}}, "labels": {"age_int": "Idade (anos)", "baseline_creat": "Creatinina basal (mg/dL)", "general_diag_rec_count": "Recs. diagnóstico geral", "volume_rec_count": "Recs. controle de volume", "potas_rec_count": "Recs. potássio", "acidosis_rec_count": "Recs. acidose", "meds_rec_count": "Recs. ajuste de medicamentos", "hospital_1": "Hospital 1", "hospital_2": "Hospital 2", "hospital_3": "Hospital 3", "hospital_4": "Hospital 4", "hospital_5": "Hospital 5", "hospital_6": "Hospital 6", "femalesex": "Sexo feminino", "ckd_pmhx": "Doença renal crônica prévia", "chf_pmhx": "Insuficiência cardíaca prévia", "dm_pmhx": "Diabetes mellitus prévio", "htn_pmhx": "Hipertensão prévia", "cirrhosis_pmhx": "Cirrose prévia", "randomization": "Braço de intervenção (ensaio)", "meds": "Alerta de medicamento (binário)", "renal_consult_rec": "Sugestão de consulta renal"}};
+    const MODEL = {"threshold": 0.45545827943734135, "intercept": -0.0705066022001971, "feature_names": ["age_int", "baseline_creat", "general_diag_rec_count", "volume_rec_count", "potas_rec_count", "acidosis_rec_count", "meds_rec_count", "hospital_1", "hospital_2", "hospital_3", "hospital_4", "hospital_5", "hospital_6", "femalesex", "ckd_pmhx", "chf_pmhx", "dm_pmhx", "htn_pmhx", "cirrhosis_pmhx", "randomization", "meds", "renal_consult_rec"], "coefs": [0.1675069003881436, -0.08739930912959328, 0.08772840409274371, -0.08362712555530742, 0.07123566472769376, 0.25464067241359994, 0.06978489718962966, -0.11329509151108526, 0.029365022363000415, -0.06293480182187323, -0.020634519693049483, 0.07264842667374981, 0.11539047215648901, -0.040950141270642615, -0.1963487295695597, 0.06598741902377213, -0.007991931000193542, -0.08082082419340209, 0.12163801207249463, 0.02065609257988785, -0.03159112669931201, 0.02602312960320605], "num_cols": ["age_int", "baseline_creat", "general_diag_rec_count", "volume_rec_count", "potas_rec_count", "acidosis_rec_count", "meds_rec_count"], "num_params": {"age_int": {"impute": 71.0, "mean": 68.95377888819488, "scale": 15.272940060357548}, "baseline_creat": {"impute": 1.18, "mean": 1.3047197064334792, "scale": 0.6097323522978255}, "general_diag_rec_count": {"impute": 1.0, "mean": 1.500312304809494, "scale": 1.1274912990845216}, "volume_rec_count": {"impute": 1.0, "mean": 1.0493441599000624, "scale": 0.9169450035404173}, "potas_rec_count": {"impute": 0.0, "mean": 0.1486570893191755, "scale": 0.46327973773051295}, "acidosis_rec_count": {"impute": 0.0, "mean": 0.0924422236102436, "scale": 0.35811163322684}, "meds_rec_count": {"impute": 1.0, "mean": 0.8229231730168645, "scale": 0.9677171084401144}}, "nom_params": {"impute": 1, "categories": [1, 2, 3, 4, 5, 6], "mean": [0.49312929419113055, 0.13897564022485948, 0.05808869456589631, 0.03685196752029981, 0.07432854465958776, 0.19862585883822612], "scale": [0.4999527911730132, 0.3459211061050736, 0.23391109022345707, 0.18839824842651728, 0.2623048076348842, 0.3989656965692597]}, "bin_cols": ["femalesex", "ckd_pmhx", "chf_pmhx", "dm_pmhx", "htn_pmhx", "cirrhosis_pmhx", "randomization", "meds", "renal_consult_rec"], "bin_params": {"femalesex": {"impute": 0.0, "mean": 0.47095565271705186, "scale": 0.49915571307048817}, "ckd_pmhx": {"impute": 0.0, "mean": 0.41380387257963774, "scale": 0.4925141902704253}, "chf_pmhx": {"impute": 0.0, "mean": 0.4444097439100562, "scale": 0.49690011413548146}, "dm_pmhx": {"impute": 0.0, "mean": 0.4768894440974391, "scale": 0.4994656166402994}, "htn_pmhx": {"impute": 1.0, "mean": 0.8138663335415366, "scale": 0.38921449699258753}, "cirrhosis_pmhx": {"impute": 0.0, "mean": 0.0683947532792005, "scale": 0.2524220889761389}, "randomization": {"impute": 0.0, "mean": 0.49312929419113055, "scale": 0.4999527911730146}, "meds": {"impute": 1.0, "mean": 0.5477826358525921, "scale": 0.4977115828579625}, "renal_consult_rec": {"impute": 0.0, "mean": 0.017801374141161775, "scale": 0.13222891219339344}}, "labels": {"age_int": "Idade (anos)", "baseline_creat": "Creatinina basal (mg/dL)", "general_diag_rec_count": "Recs. diagnóstico geral", "volume_rec_count": "Recs. controle de volume", "potas_rec_count": "Recs. potássio", "acidosis_rec_count": "Recs. acidose", "meds_rec_count": "Recs. ajuste de medicamentos", "hospital_1": "Hospital 1", "hospital_2": "Hospital 2", "hospital_3": "Hospital 3", "hospital_4": "Hospital 4", "hospital_5": "Hospital 5", "hospital_6": "Hospital 6", "femalesex": "Sexo feminino", "ckd_pmhx": "Doença renal crônica prévia", "chf_pmhx": "Insuficiência cardíaca prévia", "dm_pmhx": "Diabetes mellitus prévio", "htn_pmhx": "Hipertensão prévia", "cirrhosis_pmhx": "Cirrose prévia", "randomization": "Braço de intervenção (ensaio)", "meds": "Alerta de medicamento (binário)", "renal_consult_rec": "Sugestão de consulta renal"}, "bounds": {"age_int": {"min": 18.0, "max": 90.0}, "baseline_creat": {"min": 0.2, "max": 4.19}, "general_diag_rec_count": {"min": 0.0, "max": 7.0}, "volume_rec_count": {"min": 0.0, "max": 4.0}, "potas_rec_count": {"min": 0.0, "max": 5.0}, "acidosis_rec_count": {"min": 0.0, "max": 3.0}, "meds_rec_count": {"min": 0.0, "max": 6.0}}, "c_param": 0.01};
 
     const PRESETS = {
       typical: {
         age_int: 71, baseline_creat: 1.18,
         general_diag_rec_count: 1, volume_rec_count: 1, potas_rec_count: 0,
-        acidosis_rec_count: 0, meds_rec_count: 1, hospital: 2,
+        acidosis_rec_count: 0, meds_rec_count: 1, hospital: 1,
         femalesex: false, ckd_pmhx: false, chf_pmhx: false, dm_pmhx: false,
         htn_pmhx: true, cirrhosis_pmhx: false, randomization: false,
         meds: true, renal_consult_rec: false
@@ -375,30 +386,42 @@
         meds: true, renal_consult_rec: true
       },
       low: {
-        age_int: 52, baseline_creat: 2.10,
+        age_int: 42, baseline_creat: 0.90,
         general_diag_rec_count: 0, volume_rec_count: 2, potas_rec_count: 0,
         acidosis_rec_count: 0, meds_rec_count: 0, hospital: 1,
-        femalesex: true, ckd_pmhx: true, chf_pmhx: false, dm_pmhx: false,
+        femalesex: true, ckd_pmhx: false, chf_pmhx: false, dm_pmhx: false,
         htn_pmhx: true, cirrhosis_pmhx: false, randomization: false,
-        meds: true, renal_consult_rec: false
+        meds: false, renal_consult_rec: false
       }
     };
 
     function readInputs() {
-      const numVal = (id, fallback) => {
-        const el = document.getElementById(id);
-        const v = parseFloat(el.value);
-        return Number.isFinite(v) ? v : fallback;
-      };
+      const warnings = [];
       const vals = {};
       for (const col of MODEL.num_cols) {
-        vals[col] = numVal(col, MODEL.num_params[col].impute);
+        const el = document.getElementById(col);
+        const raw = parseFloat(el.value);
+        const b = MODEL.bounds[col];
+        let v = Number.isFinite(raw) ? raw : MODEL.num_params[col].impute;
+        if (v < b.min) {
+          v = b.min;
+          warnings.push((MODEL.labels[col] || col) + " limitado ao mínimo do treino (" + fmtBR(b.min, col === "baseline_creat" ? 2 : 0) + ").");
+        } else if (v > b.max) {
+          v = b.max;
+          warnings.push((MODEL.labels[col] || col) + " limitado ao máximo do treino (" + fmtBR(b.max, col === "baseline_creat" ? 2 : 0) + ").");
+        }
+        vals[col] = v;
       }
       vals.hospital = parseInt(document.getElementById("hospital").value, 10) || MODEL.nom_params.impute;
       for (const col of MODEL.bin_cols) {
         vals[col] = document.getElementById(col).checked ? 1 : 0;
       }
-      return vals;
+      if (vals.meds_rec_count > 0 && vals.meds === 0) {
+        vals.meds = 1;
+        document.getElementById("meds").checked = true;
+        warnings.push("No treino, toda contagem de ajuste de medicamentos maior que 0 tem meds = 1; mantive o campo marcado.");
+      }
+      return { vals, warnings };
     }
 
     function predict(vals) {
@@ -432,8 +455,16 @@
     }
 
     function render() {
-      const vals = readInputs();
+      const { vals, warnings } = readInputs();
       const { prob, logit, contribs } = predict(vals);
+      const warnEl = document.getElementById("rangeWarn");
+      if (warnings.length > 0) {
+        warnEl.style.display = "block";
+        warnEl.textContent = warnings.join(" ");
+      } else {
+        warnEl.style.display = "none";
+        warnEl.textContent = "";
+      }
       const pct = prob * 100;
       const isHigh = prob >= MODEL.threshold;
 

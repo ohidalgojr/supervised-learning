@@ -27,10 +27,10 @@ threshold = float(art["threshold"])
 prep = modelo.named_steps["preprocessor"]
 clf = modelo.named_steps["clf"]
 
-# 2. Extrai parametros de cada ramo do ColumnTransformer
-num_cols = list(prep.transformers_[0][2])
-nom_cols = list(prep.transformers_[1][2])
-bin_cols = list(prep.transformers_[2][2])
+# 2. Extrai parametros de cada ramo do ColumnTransformer pelo nome
+cols_by_name = {name: list(cols) for name, _, cols in prep.transformers_}
+num_cols = cols_by_name["num"]
+bin_cols = cols_by_name["bin"]
 
 num_pipe = prep.named_transformers_["num"]
 nom_pipe = prep.named_transformers_["nom"]
@@ -129,7 +129,14 @@ def predict_from_spec(row_dict, spec):
 df = pd.read_csv(DATA_PATH)
 X = df[art["features"]]
 y = df["primary_outcome"]
-_, X_test, _, _ = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
+X_train, X_test, _, _ = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
+
+bounds = {
+    col: {"min": float(X_train[col].min()), "max": float(X_train[col].max())}
+    for col in num_cols
+}
+model_spec["bounds"] = bounds
+model_spec["c_param"] = float(clf.C)
 
 sklearn_probs = modelo.predict_proba(X_test)[:, 1]
 manual_probs = np.array([predict_from_spec(row, model_spec) for row in X_test.to_dict("records")])
@@ -139,6 +146,7 @@ assert max_abs_diff < 1e-12, f"Divergencia acima da tolerancia: {max_abs_diff}"
 
 spec_json = json.dumps(model_spec, ensure_ascii=False)
 thr_pct_br = f"{threshold * 100:.2f}".replace(".", ",")
+c_param_br = f"{float(clf.C):g}".replace(".", ",")
 
 # 4. Template HTML autocontido (CSS + JS puro, sem dependencias externas)
 html = f"""<!DOCTYPE html>
@@ -362,6 +370,16 @@ html = f"""<!DOCTYPE html>
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 0.76rem;
     }}
+    .warn-inline {{
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      margin-top: 10px;
+      display: none;
+    }}
     footer {{
       margin-top: 8px;
       font-size: 0.77rem;
@@ -374,7 +392,7 @@ html = f"""<!DOCTYPE html>
   <div class="container">
     <header>
       <h1>Dashboard Interativa: Risco em Lesão Renal Aguda (KAT-AKI)</h1>
-      <p>IA004 (UFRGS) | Orlando Vilmar Rodrigues Hidalgo Junior (Cartão UFRGS: 00620691) | Regressão Logística (L2, C = 0,01, peso balanceado) extraída de <code>modelo_final.pkl</code></p>
+      <p>IA004 (UFRGS) | Orlando Vilmar Rodrigues Hidalgo Junior (Cartão UFRGS: 00620691) | Regressão Logística (L2, C = {c_param_br}, peso balanceado) extraída de <code>modelo_final.pkl</code></p>
     </header>
 
     <div class="banner">
@@ -400,17 +418,17 @@ html = f"""<!DOCTYPE html>
             <div class="field">
               <label for="hospital">Hospital</label>
               <select id="hospital">
-                <option value="1">Hospital 1</option>
-                <option value="2" selected>Hospital 2</option>
+                <option value="1" selected>Hospital 1</option>
+                <option value="2">Hospital 2</option>
                 <option value="3">Hospital 3</option>
                 <option value="4">Hospital 4</option>
                 <option value="5">Hospital 5</option>
                 <option value="6">Hospital 6</option>
               </select>
-              <small>Identificador nominal (one-hot no modelo)</small>
+              <small>Artefato do ensaio clínico (moda: Hospital 1, 49% do treino)</small>
             </div>
             <label class="toggle"><input id="femalesex" type="checkbox"> Sexo feminino</label>
-            <label class="toggle"><input id="randomization" type="checkbox"> Braço de intervenção (randomization)</label>
+            <label class="toggle"><input id="randomization" type="checkbox"> Braço de intervenção (artefato do ensaio)</label>
           </div>
         </div>
 
@@ -482,11 +500,12 @@ html = f"""<!DOCTYPE html>
             <span>100%</span>
           </div>
           <p class="meta" id="logitMeta"></p>
+          <div class="warn-inline" id="rangeWarn"></div>
         </div>
 
         <div class="card">
           <h2>Principais fatores nesta predição (coef &times; z)</h2>
-          <p class="meta" style="margin:0 0 10px;">Valores positivos aumentam o score de risco; negativos reduzem.</p>
+          <p class="meta" style="margin:0 0 10px;">Valores relativos ao paciente médio do treino: positivos aumentam o score e negativos reduzem.</p>
           <div id="contribList"></div>
         </div>
       </div>
@@ -504,7 +523,7 @@ html = f"""<!DOCTYPE html>
       typical: {{
         age_int: 71, baseline_creat: 1.18,
         general_diag_rec_count: 1, volume_rec_count: 1, potas_rec_count: 0,
-        acidosis_rec_count: 0, meds_rec_count: 1, hospital: 2,
+        acidosis_rec_count: 0, meds_rec_count: 1, hospital: 1,
         femalesex: false, ckd_pmhx: false, chf_pmhx: false, dm_pmhx: false,
         htn_pmhx: true, cirrhosis_pmhx: false, randomization: false,
         meds: true, renal_consult_rec: false
@@ -518,30 +537,42 @@ html = f"""<!DOCTYPE html>
         meds: true, renal_consult_rec: true
       }},
       low: {{
-        age_int: 52, baseline_creat: 2.10,
+        age_int: 42, baseline_creat: 0.90,
         general_diag_rec_count: 0, volume_rec_count: 2, potas_rec_count: 0,
         acidosis_rec_count: 0, meds_rec_count: 0, hospital: 1,
-        femalesex: true, ckd_pmhx: true, chf_pmhx: false, dm_pmhx: false,
+        femalesex: true, ckd_pmhx: false, chf_pmhx: false, dm_pmhx: false,
         htn_pmhx: true, cirrhosis_pmhx: false, randomization: false,
-        meds: true, renal_consult_rec: false
+        meds: false, renal_consult_rec: false
       }}
     }};
 
     function readInputs() {{
-      const numVal = (id, fallback) => {{
-        const el = document.getElementById(id);
-        const v = parseFloat(el.value);
-        return Number.isFinite(v) ? v : fallback;
-      }};
+      const warnings = [];
       const vals = {{}};
       for (const col of MODEL.num_cols) {{
-        vals[col] = numVal(col, MODEL.num_params[col].impute);
+        const el = document.getElementById(col);
+        const raw = parseFloat(el.value);
+        const b = MODEL.bounds[col];
+        let v = Number.isFinite(raw) ? raw : MODEL.num_params[col].impute;
+        if (v < b.min) {{
+          v = b.min;
+          warnings.push((MODEL.labels[col] || col) + " limitado ao mínimo do treino (" + fmtBR(b.min, col === "baseline_creat" ? 2 : 0) + ").");
+        }} else if (v > b.max) {{
+          v = b.max;
+          warnings.push((MODEL.labels[col] || col) + " limitado ao máximo do treino (" + fmtBR(b.max, col === "baseline_creat" ? 2 : 0) + ").");
+        }}
+        vals[col] = v;
       }}
       vals.hospital = parseInt(document.getElementById("hospital").value, 10) || MODEL.nom_params.impute;
       for (const col of MODEL.bin_cols) {{
         vals[col] = document.getElementById(col).checked ? 1 : 0;
       }}
-      return vals;
+      if (vals.meds_rec_count > 0 && vals.meds === 0) {{
+        vals.meds = 1;
+        document.getElementById("meds").checked = true;
+        warnings.push("No treino, toda contagem de ajuste de medicamentos maior que 0 tem meds = 1; mantive o campo marcado.");
+      }}
+      return {{ vals, warnings }};
     }}
 
     function predict(vals) {{
@@ -575,8 +606,16 @@ html = f"""<!DOCTYPE html>
     }}
 
     function render() {{
-      const vals = readInputs();
+      const {{ vals, warnings }} = readInputs();
       const {{ prob, logit, contribs }} = predict(vals);
+      const warnEl = document.getElementById("rangeWarn");
+      if (warnings.length > 0) {{
+        warnEl.style.display = "block";
+        warnEl.textContent = warnings.join(" ");
+      }} else {{
+        warnEl.style.display = "none";
+        warnEl.textContent = "";
+      }}
       const pct = prob * 100;
       const isHigh = prob >= MODEL.threshold;
 
